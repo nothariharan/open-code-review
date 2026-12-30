@@ -19,6 +19,7 @@ import (
 	"github.com/alibaba/open-code-review/internal/llm"
 	"github.com/alibaba/open-code-review/internal/pathutil"
 	"github.com/alibaba/open-code-review/internal/session"
+	"github.com/alibaba/open-code-review/internal/telemetry"
 	"github.com/alibaba/open-code-review/internal/workflow"
 )
 
@@ -147,7 +148,15 @@ func (execution *analysisExecution) prepare(ctx context.Context, request analysi
 	return err
 }
 
-func (execution *analysisExecution) run(ctx context.Context) (behaviortask.Result, error) {
+func (execution *analysisExecution) run(ctx context.Context) (result behaviortask.Result, err error) {
+	ctx, span := telemetry.StartSpan(ctx, "analysis.run")
+	defer func() {
+		var failure error
+		if err != nil {
+			failure = errors.New(behaviortask.FailureSummary(err))
+		}
+		telemetry.EndSpan(span, failure)
+	}()
 	if execution.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, execution.timeout)
